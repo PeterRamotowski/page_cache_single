@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * @file
+ * Contains page_cache_single.module.
+ */
+
+use Drupal\Core\Routing\RouteMatchInterface;
+
+/**
+ * Implements hook_help().
+ */
+function page_cache_single_help($route_name, RouteMatchInterface $route_match) {
+  switch ($route_name) {
+    case 'help.page.page_cache_single':
+      $output = '';
+      $output .= '<h3>' . t('About') . '</h3>';
+      $output .= '<p>' . t('Forces Drupal to use a single cache entry for each content and 404 page that differs from the query string (for anonymous user). Significantly reduces the size of the cache_page database table.') . '</p>';
+      return $output;
+  }
+}
