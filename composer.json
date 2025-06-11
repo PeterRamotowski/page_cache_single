@@ -8,8 +8,15 @@
   "minimum-stability": "dev",
   "support": {
     "issues": "https://www.drupal.org/project/issues/page_cache_single",
-    "source": "https://git.drupalcode.org/page_cache_single"
+    "source": "https://git.drupalcode.org/project/page_cache_single"
   },
+  "authors": [
+    {
+      "name": "ramotowski",
+      "homepage": "https://www.drupal.org/user/64249"
+    }
+  ],
+
   "require": {
       "drupal/core": "^10 || ^11"
   }
