@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Contains page_cache_single.module.
+ * Hook implementations for the Page Cache Single module.
  */
 
 use Drupal\Core\Routing\RouteMatchInterface;
