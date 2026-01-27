@@ -2,9 +2,14 @@
 
 namespace Drupal\page_cache_single\StackMiddleware;
 
-use Drupal\Core\Database\Database;
+use Drupal\page_cache_single\Service\LanguageDetectionService;
+use Drupal\page_cache_single\Service\NotFoundDetectionService;
 use Drupal\page_cache\StackMiddleware\PageCache;
+use Drupal\Core\Cache\CacheBackendInterface;
+use Drupal\Core\PageCache\RequestPolicyInterface;
+use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * Extends the PageCache middleware to handle 404 pages differently.
@@ -12,29 +17,59 @@ use Symfony\Component\HttpFoundation\Request;
  * This class customizes the caching behavior for 404 pages in Drupal.
  * It ensures that 404 pages are cached separately from other pages
  * by generating unique cache IDs for them. This is useful for improving
- * performance and minimizing size of the cache_page database table.
+ * performance and minimizing the size of the cache_page database table.
  */
 class PageCacheSingle extends PageCache {
 
   /**
-   * The language prefix detected for the last inspected path, if any.
+   * The language detection service.
    *
-   * @var string|null
+   * @var \Drupal\page_cache_single\Service\LanguageDetectionService
    */
-  protected $languagePrefix = NULL;
+  protected LanguageDetectionService $languageDetection;
+
+  /**
+   * The not found detection service.
+   *
+   * @var \Drupal\page_cache_single\Service\NotFoundDetectionService
+   */
+  protected NotFoundDetectionService $notFoundDetection;
+
+  /**
+   * A flag to track if the cache ID has been computed.
+   *
+   * @var bool
+   */
+  protected bool $cidComputed = FALSE;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function __construct(
+    HttpKernelInterface $http_kernel,
+    CacheBackendInterface $cache,
+    RequestPolicyInterface $request_policy,
+    ResponsePolicyInterface $response_policy,
+    LanguageDetectionService $languageDetection,
+    NotFoundDetectionService $notFoundDetection,
+  ) {
+    parent::__construct($http_kernel, $cache, $request_policy, $response_policy);
+    $this->languageDetection = $languageDetection;
+    $this->notFoundDetection = $notFoundDetection;
+  }
 
   /**
    * {@inheritdoc}
    */
   protected function getCacheId(Request $request) {
-    if (isset($this->cid)) {
+    if ($this->cidComputed) {
       return $this->cid;
     }
 
     $path = $request->getPathInfo();
-    $languagePrefix = $this->getLanguagePrefixFromPath($path);
+    $languagePrefix = $this->languageDetection->getLanguagePrefixFromPath($path);
 
-    if ($this->isPath404($path)) {
+    if ($this->notFoundDetection->isPath404($path)) {
       $cid_parts = [
         $request->getSchemeAndHttpHost(),
         '404',
@@ -49,90 +84,9 @@ class PageCacheSingle extends PageCache {
       ];
     }
 
-    $this->cid = implode(':', $cid_parts);
+    $this->cid = implode(':', array_filter($cid_parts, fn($part) => $part !== NULL && $part !== ''));
+    $this->cidComputed = TRUE;
     return $this->cid;
-  }
-
-  /**
-   * Determines if the given path corresponds to a 404 page.
-   *
-   * @param string $path
-   *   The path to check.
-   *
-   * @return bool
-   *   TRUE if the path is a 404, FALSE otherwise.
-   */
-  protected function isPath404(string $path) {
-    if ($path === '/') {
-      return FALSE;
-    }
-
-    if (!empty($this->languagePrefix) && strpos($path, '/' . $this->languagePrefix) === 0) {
-      $path = substr($path, strlen('/' . $this->languagePrefix));
-      if ($path === '') {
-        $path = '/';
-      }
-    }
-
-    if ($path === '/') {
-      return FALSE;
-    }
-
-    $dbConnection = Database::getConnection();
-
-    $sql = "SELECT pattern_outline FROM {router} WHERE :path LIKE CONCAT(pattern_outline, '%') AND pattern_outline != '/'";
-    $result = $dbConnection->query($sql, [':path' => $path])->fetchField();
-    if ($result) {
-      return FALSE;
-    }
-
-    $path_noslash = rtrim($path, '/');
-    $sql = "SELECT id FROM {path_alias} WHERE alias = :alias";
-    $result = $dbConnection->query($sql, [':alias' => urldecode($path_noslash)])->fetchField();
-    if ($result) {
-      return FALSE;
-    }
-
-    return TRUE;
-  }
-
-  /**
-   * Extracts the language code from the URL path.
-   *
-   * @param string $path
-   *   The URL path to analyze.
-   *
-   * @return string
-   *   The language code if found, or 'en' as default.
-   */
-  protected function getLanguagePrefixFromPath(string $path) {
-    if ($path === '/') {
-      $this->languagePrefix = 'en';
-      return 'en';
-    }
-
-    $this->languagePrefix = NULL;
-
-    $dbConnection = Database::getConnection();
-    $sql = "SELECT data FROM {config} WHERE name = 'language.negotiation'";
-    $result = $dbConnection->query($sql)->fetchField();
-
-    if ($result) {
-      $config = unserialize($result, ['allowed_classes' => FALSE]);
-      if (isset($config['url']['prefixes'])) {
-        $prefixes = $config['url']['prefixes'];
-        foreach ($prefixes as $prefix) {
-          if (!empty($prefix) && strpos($path, '/' . $prefix) === 0) {
-            $this->languagePrefix = $prefix;
-            return $prefix;
-          }
-        }
-      }
-    }
-
-    // Default to 'en' if no language prefix found.
-    $this->languagePrefix = 'en';
-    return 'en';
   }
 
 }

@@ -1,0 +1,14 @@
+services:
+  page_cache_single.language_detection:
+    class: Drupal\page_cache_single\Service\LanguageDetectionService
+    arguments: ['@database']
+
+  page_cache_single.path_validation:
+    class: Drupal\page_cache_single\Service\PathValidationService
+    arguments: ['@database']
+
+  page_cache_single.not_found_detection:
+    class: Drupal\page_cache_single\Service\NotFoundDetectionService
+    arguments:
+      - '@page_cache_single.language_detection'
+      - '@page_cache_single.path_validation'

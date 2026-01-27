@@ -45,7 +45,7 @@ class PageCacheSingleFunctionalTest extends BrowserTestBase {
   /**
    * Tests caching behavior for non existing pages.
    */
-  public function testCacheFor404Pages() {
+  public function testCacheFor404Pages(): void {
     $this->enablePageCaching();
 
     $path = '/non-existent-path';
@@ -71,7 +71,7 @@ class PageCacheSingleFunctionalTest extends BrowserTestBase {
   /**
    * Tests caching behavior for existing pages.
    */
-  public function testCacheForNon404Pages() {
+  public function testCacheForNon404Pages(): void {
     $this->enablePageCaching();
 
     $node = $this->drupalCreateNode([
