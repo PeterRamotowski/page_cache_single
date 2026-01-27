@@ -80,8 +80,8 @@ class LanguageDetectionService {
       $sql = "SELECT data FROM {config} WHERE name = 'system.site'";
       $result = $this->database->query($sql)->fetchField();
 
-      if ($result) {
-        $config = @unserialize($result, ['allowed_classes' => FALSE]);
+      if ($result && is_string($result)) {
+        $config = unserialize($result, ['allowed_classes' => FALSE]);
 
         if (is_array($config) && isset($config['default_langcode'])) {
           $langcode = $config['default_langcode'];
@@ -114,8 +114,8 @@ class LanguageDetectionService {
       $sql = "SELECT data FROM {config} WHERE name = 'language.negotiation'";
       $result = $this->database->query($sql)->fetchField();
 
-      if ($result) {
-        $config = @unserialize($result, ['allowed_classes' => FALSE]);
+      if ($result && is_string($result)) {
+        $config = unserialize($result, ['allowed_classes' => FALSE]);
 
         if (is_array($config) && isset($config['url']['prefixes']) && is_array($config['url']['prefixes'])) {
           $this->languagePrefixes = $config['url']['prefixes'];

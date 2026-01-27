@@ -50,10 +50,10 @@ class PathValidationService {
 
       $sql = "SELECT pattern_outline FROM {router}
               WHERE pattern_outline != '/'
-              AND pattern_outline LIKE :prefix
+              AND pattern_outline LIKE :prefix ESCAPE '\\\\'
               LIMIT 50";
 
-      $prefix = '/' . ($pathSegments[0] ?? '') . '%';
+      $prefix = '/' . $this->escapeLikeWildcards($pathSegments[0] ?? '') . '%';
       $patterns = $this->database->query($sql, [':prefix' => $prefix])->fetchCol();
 
       foreach ($patterns as $pattern) {
@@ -99,6 +99,19 @@ class PathValidationService {
     }
 
     return TRUE;
+  }
+
+  /**
+   * Escapes LIKE pattern wildcards in a string.
+   *
+   * @param string $string
+   *   The string to escape.
+   *
+   * @return string
+   *   The escaped string safe for use in LIKE patterns.
+   */
+  protected function escapeLikeWildcards(string $string): string {
+    return addcslashes($string, '%_\\');
   }
 
   /**
