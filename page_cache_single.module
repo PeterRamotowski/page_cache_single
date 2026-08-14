@@ -11,11 +11,18 @@ use Drupal\Core\Routing\RouteMatchInterface;
  * Implements hook_help().
  */
 function page_cache_single_help($route_name, RouteMatchInterface $route_match) {
-  switch ($route_name) {
-    case 'help.page.page_cache_single':
-      $output = '';
-      $output .= '<h3>' . t('About') . '</h3>';
-      $output .= '<p>' . t('Forces Drupal to use a single cache entry for each content and 404 page that differs from the query string (for anonymous user). Significantly reduces the size of the cache_page database table.') . '</p>';
-      return $output;
+  if ($route_name === 'help.page.page_cache_single') {
+    return [
+      'about_heading' => [
+        '#type' => 'html_tag',
+        '#tag' => 'h3',
+        '#value' => t('About'),
+      ],
+      'about' => [
+        '#type' => 'html_tag',
+        '#tag' => 'p',
+        '#value' => t('Uses a shared cache entry for proven 404 pages and supports explicitly configured query-insensitive paths for anonymous users. This reduces cache_page table growth while preserving Drupal page cache correctness.'),
+      ],
+    ];
   }
 }
