@@ -1,5 +1,5 @@
 name: Page Cache Single
-description: 'Forces Drupal to use a single cache entry for each content and 404 page (for anonymous user). Significantly reduces the size of the cache_page database table.'
+description: 'Uses shared cache entries for proven 404 pages and configured query-insensitive anonymous paths.'
 package: Performance and scalability
 type: module
 core_version_requirement: ^10 || ^11

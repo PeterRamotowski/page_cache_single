@@ -1,9 +1,9 @@
 {
   "name": "drupal/page_cache_single",
   "type": "drupal-module",
-  "description": "Forces Drupal to use a single cache entry for each content and 404 page (for anonymous user). Significantly reduces the size of the cache_page database table",
+  "description": "Uses shared cache entries for proven 404 pages and configured query-insensitive anonymous paths.",
   "keywords": ["Drupal"],
-  "license": "GPL-2.0+",
+  "license": "GPL-2.0-or-later",
   "homepage": "https://www.drupal.org/project/page_cache_single",
   "minimum-stability": "dev",
   "support": {
