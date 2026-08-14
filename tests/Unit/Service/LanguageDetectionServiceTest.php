@@ -94,7 +94,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
       ['url' => ['prefixes' => ['pl' => 'pl', 'en' => '']]]
     );
 
-    $this->assertSame('pl', $service->getLanguagePrefixFromPath('/pl/kontakt'));
+    $this->assertSame('pl', $service->getLanguagePrefixFromPath('/pl/contact'));
   }
 
   /**

@@ -85,7 +85,7 @@ class QueryStringPolicyServiceTest extends UnitTestCase {
       'path_list_mode' => 'blacklist',
       'path_list' => ['/excluded'],
       'query_param_list' => ['foo'],
-      'query_param_list_mode' => 'ignorelist',
+      'query_param_list_mode' => 'blacklist',
     ]));
     $request = Request::create('https://example.com/excluded?foo=bar');
 
@@ -142,7 +142,7 @@ class QueryStringPolicyServiceTest extends UnitTestCase {
     $service = new QueryStringPolicyService($this->mockConfigFactory([
       'collapse_query_strings' => TRUE,
       'query_param_list' => ['utm_source'],
-      'query_param_list_mode' => 'ignorelist',
+      'query_param_list_mode' => 'blacklist',
     ]));
     // Request has two params; one is ignored, leaving one effective param.
     $request = Request::create('https://example.com/foo?page=2&utm_source=email');
@@ -153,10 +153,10 @@ class QueryStringPolicyServiceTest extends UnitTestCase {
   /**
    * @covers ::getEffectiveQueryParams
    */
-  public function testGetEffectiveQueryParamsInIgnorelistMode(): void {
+  public function testGetEffectiveQueryParamsInBlacklistMode(): void {
     $service = new QueryStringPolicyService($this->mockConfigFactory([
       'query_param_list' => ['utm_source', 'utm_medium'],
-      'query_param_list_mode' => 'ignorelist',
+      'query_param_list_mode' => 'blacklist',
     ]));
     $request = Request::create('https://example.com/foo?page=2&utm_source=email&utm_medium=cpc');
     $params = $service->getEffectiveQueryParams($request);
@@ -169,10 +169,10 @@ class QueryStringPolicyServiceTest extends UnitTestCase {
   /**
    * @covers ::getEffectiveQueryParams
    */
-  public function testGetEffectiveQueryParamsInKeeplistMode(): void {
+  public function testGetEffectiveQueryParamsInWhitelistMode(): void {
     $service = new QueryStringPolicyService($this->mockConfigFactory([
       'query_param_list' => ['page'],
-      'query_param_list_mode' => 'keeplist',
+      'query_param_list_mode' => 'whitelist',
     ]));
     $request = Request::create('https://example.com/foo?page=2&utm_source=email');
     $params = $service->getEffectiveQueryParams($request);

@@ -46,7 +46,7 @@ class StaticAssetDetectorTest extends UnitTestCase {
     return [
       'sites dir' => ['/sites/default/files/image.png'],
       'core dir' => ['/core/misc/drupal.js'],
-      'themes dir' => ['/themes/custom/mytheme/logo.svg'],
+      'themes dir' => ['/themes/custom/example_theme/logo.svg'],
       'modules dir' => ['/modules/contrib/views/css/views.css'],
       'libraries dir' => ['/libraries/jquery/jquery.min.js'],
     ];

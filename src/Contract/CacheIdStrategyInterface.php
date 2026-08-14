@@ -67,7 +67,7 @@ interface CacheIdStrategyInterface {
   /**
    * Determines whether the response should be stored under the shared 404 key.
    *
-   * Centralises the decision that was previously scattered across the
+   * Centralizes the decision that was previously scattered across the
    * middleware.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request

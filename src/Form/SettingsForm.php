@@ -33,7 +33,7 @@ class SettingsForm extends ConfigFormBase {
     $form['collapse_query_strings'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Ignore query strings globally'),
-      '#description' => $this->t('When enabled, anonymous page cache entries are served regardless of query string parameters. Use the path list below to refine this behaviour.'),
+      '#description' => $this->t('When enabled, anonymous page cache entries are served regardless of query string parameters. Use the path list below to refine this behavior.'),
       '#default_value' => $config->get('collapse_query_strings') ?? TRUE,
     ];
 
@@ -82,10 +82,10 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'radios',
       '#title' => $this->t('Query parameter list mode'),
       '#options' => [
-        'ignorelist' => $this->t('Ignore list – strip these parameters from cache keys (all others remain significant)'),
-        'keeplist' => $this->t('Keep list – only these parameters are significant (all others are stripped)'),
+        'blacklist' => $this->t('Blacklist – strip these parameters from cache keys (all others remain significant)'),
+        'whitelist' => $this->t('Whitelist – only these parameters are significant (all others are stripped)'),
       ],
-      '#default_value' => $config->get('query_param_list_mode') ?? 'ignorelist',
+      '#default_value' => $config->get('query_param_list_mode') ?? 'blacklist',
     ];
 
     $queryParamList = $config->get('query_param_list') ?? [];

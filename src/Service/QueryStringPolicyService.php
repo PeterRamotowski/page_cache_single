@@ -101,13 +101,13 @@ class QueryStringPolicyService implements QueryStringPolicyInterface {
       return $allParams;
     }
 
-    $paramListMode = $config->get('query_param_list_mode') ?? 'ignorelist';
+    $paramListMode = $config->get('query_param_list_mode') ?? 'blacklist';
 
-    if ($paramListMode === 'ignorelist') {
+    if ($paramListMode === 'blacklist') {
       return array_diff_key($allParams, array_flip($paramList));
     }
 
-    // Keeplist mode: only parameters in the list are significant.
+    // Whitelist mode: only parameters in the list are significant.
     return array_intersect_key($allParams, array_flip($paramList));
   }
 

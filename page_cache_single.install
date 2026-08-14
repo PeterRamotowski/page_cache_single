@@ -15,7 +15,7 @@ function page_cache_single_update_8001(): void {
     'collapse_query_strings' => TRUE,
     'path_list_mode' => 'blacklist',
     'path_list' => [],
-    'query_param_list_mode' => 'ignorelist',
+    'query_param_list_mode' => 'blacklist',
     'query_param_list' => [],
   ];
 

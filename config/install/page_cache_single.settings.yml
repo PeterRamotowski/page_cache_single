@@ -1,5 +1,5 @@
 collapse_query_strings: true
 path_list_mode: blacklist
 path_list: []
-query_param_list_mode: ignorelist
+query_param_list_mode: blacklist
 query_param_list: []
