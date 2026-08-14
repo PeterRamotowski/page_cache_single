@@ -16,13 +16,18 @@ class PageCacheSingleServiceProvider extends ServiceProviderBase {
    * {@inheritdoc}
    */
   public function alter(ContainerBuilder $container): void {
-    if ($container->hasDefinition('http_middleware.page_cache')) {
-      $definition = $container->getDefinition('http_middleware.page_cache');
-      $definition->setClass(PageCacheSingle::class);
-
-      $definition->addArgument(new Reference('page_cache_single.language_detection'));
-      $definition->addArgument(new Reference('page_cache_single.not_found_detection'));
+    if (!$container->hasDefinition('http_middleware.page_cache')) {
+      return;
     }
+
+    $definition = $container->getDefinition('http_middleware.page_cache');
+    if ($definition->getClass() !== 'Drupal\page_cache\StackMiddleware\PageCache') {
+      return;
+    }
+
+    $definition->setClass(PageCacheSingle::class);
+    $definition->addArgument(new Reference('page_cache_single.cache_id_strategy'));
+    $definition->addArgument(new Reference('page_cache_single.known_404'));
   }
 
 }

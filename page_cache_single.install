@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * @file
+ * Install, update, and uninstall functions for Page Cache Single.
+ */
+
+/**
+ * Adds query-string, path-list, and query-parameter settings.
+ */
+function page_cache_single_update_8001(): void {
+  $config = \Drupal::configFactory()->getEditable('page_cache_single.settings');
+  $values = $config->getRawData();
+  $defaults = [
+    'collapse_query_strings' => TRUE,
+    'path_list_mode' => 'blacklist',
+    'path_list' => [],
+    'query_param_list_mode' => 'ignorelist',
+    'query_param_list' => [],
+  ];
+
+  foreach ($defaults as $key => $value) {
+    if (!array_key_exists($key, $values)) {
+      $config->set($key, $value);
+    }
+  }
+
+  $config->save();
+}

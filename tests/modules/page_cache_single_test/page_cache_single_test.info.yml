@@ -1,0 +1,5 @@
+name: 'Page Cache Single test'
+type: module
+description: 'Support module for Page Cache Single tests.'
+package: Testing
+core_version_requirement: ^10 || ^11

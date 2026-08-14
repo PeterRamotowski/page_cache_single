@@ -1,0 +1,25 @@
+page_cache_single.settings:
+  type: config_object
+  label: 'Page Cache Single settings'
+  mapping:
+    collapse_query_strings:
+      type: boolean
+      label: 'Ignore query strings globally'
+    path_list_mode:
+      type: string
+      label: 'Path list mode'
+    path_list:
+      type: sequence
+      label: 'Path list'
+      sequence:
+        type: string
+        label: 'Path'
+    query_param_list_mode:
+      type: string
+      label: 'Query parameter list mode'
+    query_param_list:
+      type: sequence
+      label: 'Query parameter list'
+      sequence:
+        type: string
+        label: 'Query parameter name'

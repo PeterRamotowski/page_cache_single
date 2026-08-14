@@ -2,19 +2,15 @@
 
 namespace Drupal\page_cache_single\Service;
 
-use Drupal\Core\Database\Connection;
+use Drupal\Core\Config\StorageInterface;
+use Drupal\Core\Language\LanguageDefault;
+use Drupal\page_cache_single\Contract\LanguageDetectionInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Service for detecting language prefixes and default language configuration.
  */
-class LanguageDetectionService {
-
-  /**
-   * The database connection.
-   *
-   * @var \Drupal\Core\Database\Connection
-   */
-  protected Connection $database;
+class LanguageDetectionService implements LanguageDetectionInterface {
 
   /**
    * Cached default language code.
@@ -33,12 +29,18 @@ class LanguageDetectionService {
   /**
    * Constructs a LanguageDetectionService.
    *
-   * @param \Drupal\Core\Database\Connection $database
-   *   The database connection.
+   * @param \Drupal\Core\Config\StorageInterface $configStorage
+   *   The config storage.
+   * @param \Drupal\Core\Language\LanguageDefault|null $languageDefault
+   *   The default language service.
+   * @param \Psr\Log\LoggerInterface $logger
+   *   The logger channel.
    */
-  public function __construct(Connection $database) {
-    $this->database = $database;
-  }
+  public function __construct(
+    protected StorageInterface $configStorage,
+    protected ?LanguageDefault $languageDefault,
+    protected LoggerInterface $logger,
+  ) {}
 
   /**
    * Extracts the language code from the URL path.
@@ -76,27 +78,28 @@ class LanguageDetectionService {
       return $this->defaultLanguageCode;
     }
 
+    if ($this->languageDefault !== NULL) {
+      $this->defaultLanguageCode = $this->languageDefault->get()->getId();
+      return $this->defaultLanguageCode;
+    }
+
     try {
-      $sql = "SELECT data FROM {config} WHERE name = 'system.site'";
-      $result = $this->database->query($sql)->fetchField();
-
-      if ($result && is_string($result)) {
-        $config = unserialize($result, ['allowed_classes' => FALSE]);
-
-        if (is_array($config) && isset($config['default_langcode'])) {
-          $langcode = $config['default_langcode'];
-          if (is_string($langcode) && !empty($langcode)) {
-            $this->defaultLanguageCode = $langcode;
-            return $langcode;
-          }
+      $config = $this->configStorage->read('system.site') ?: [];
+      foreach (['default_langcode', 'langcode'] as $key) {
+        if (isset($config[$key]) && is_string($config[$key]) && $config[$key] !== '') {
+          $this->defaultLanguageCode = $config[$key];
+          return $this->defaultLanguageCode;
         }
       }
     }
-    catch (\Exception $e) {
+    catch (\Throwable $e) {
+      $this->logger->warning('Failed to read site language config: @message', [
+        '@message' => $e->getMessage(),
+      ]);
     }
 
     $this->defaultLanguageCode = 'en';
-    return 'en';
+    return $this->defaultLanguageCode;
   }
 
   /**
@@ -111,23 +114,47 @@ class LanguageDetectionService {
     }
 
     try {
-      $sql = "SELECT data FROM {config} WHERE name = 'language.negotiation'";
-      $result = $this->database->query($sql)->fetchField();
-
-      if ($result && is_string($result)) {
-        $config = unserialize($result, ['allowed_classes' => FALSE]);
-
-        if (is_array($config) && isset($config['url']['prefixes']) && is_array($config['url']['prefixes'])) {
-          $this->languagePrefixes = $config['url']['prefixes'];
-          return $this->languagePrefixes;
-        }
+      $config = $this->configStorage->read('language.negotiation') ?: [];
+      if (isset($config['url']['prefixes']) && is_array($config['url']['prefixes'])) {
+        $this->languagePrefixes = $config['url']['prefixes'];
+        return $this->languagePrefixes;
       }
     }
-    catch (\Exception $e) {
+    catch (\Throwable $e) {
+      $this->logger->warning('Failed to read language negotiation config: @message', [
+        '@message' => $e->getMessage(),
+      ]);
     }
 
     $this->languagePrefixes = [];
     return [];
+  }
+
+  /**
+   * Extracts the language code from the URL path.
+   *
+   * @param string $path
+   *   The URL path to analyze.
+   *
+   * @return string
+   *   The language code if found, or the default language code.
+   */
+  public function getLanguageCodeFromPath(string $path): string {
+    if ($path === '/') {
+      return $this->getDefaultLanguageCode();
+    }
+
+    foreach ($this->getLanguagePrefixes() as $langcode => $prefix) {
+      if (!is_string($prefix) || $prefix === '') {
+        continue;
+      }
+
+      if (str_starts_with($path, '/' . $prefix . '/') || $path === '/' . $prefix) {
+        return (string) $langcode;
+      }
+    }
+
+    return $this->getDefaultLanguageCode();
   }
 
   /**

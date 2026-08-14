@@ -2,45 +2,46 @@
 
 namespace Drupal\page_cache_single\StackMiddleware;
 
-use Drupal\page_cache_single\Service\LanguageDetectionService;
-use Drupal\page_cache_single\Service\NotFoundDetectionService;
+use Drupal\Core\Cache\Cache;
+use Drupal\page_cache_single\Contract\CacheIdStrategyInterface;
+use Drupal\page_cache_single\Contract\Known404RepositoryInterface;
 use Drupal\page_cache\StackMiddleware\PageCache;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\PageCache\RequestPolicyInterface;
 use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
- * Extends the PageCache middleware to handle 404 pages differently.
+ * Extends the PageCache middleware to handle known 404 pages differently.
  *
- * This class customizes the caching behavior for 404 pages in Drupal.
- * It ensures that 404 pages are cached separately from other pages
- * by generating unique cache IDs for them. This is useful for improving
- * performance and minimizing the size of the cache_page database table.
+ * Known 404 responses are cached under one path-independent CID per host,
+ * language, and request format. Other requests use Drupal core's full request
+ * URI CID unless an administrator explicitly marks a path query-insensitive.
  */
 class PageCacheSingle extends PageCache {
 
   /**
-   * The language detection service.
+   * The cache ID strategy service.
    *
-   * @var \Drupal\page_cache_single\Service\LanguageDetectionService
+   * @var \Drupal\page_cache_single\Contract\CacheIdStrategyInterface
    */
-  protected LanguageDetectionService $languageDetection;
+  protected CacheIdStrategyInterface $cacheIdStrategy;
 
   /**
-   * The not found detection service.
+   * The known 404 repository.
    *
-   * @var \Drupal\page_cache_single\Service\NotFoundDetectionService
+   * @var \Drupal\page_cache_single\Contract\Known404RepositoryInterface
    */
-  protected NotFoundDetectionService $notFoundDetection;
+  protected Known404RepositoryInterface $known404;
 
   /**
-   * A flag to track if the cache ID has been computed.
+   * The request format captured before routing mutates the request.
    *
-   * @var bool
+   * @var string|null
    */
-  protected bool $cidComputed = FALSE;
+  protected ?string $cacheIdRequestFormat = NULL;
 
   /**
    * {@inheritdoc}
@@ -50,43 +51,63 @@ class PageCacheSingle extends PageCache {
     CacheBackendInterface $cache,
     RequestPolicyInterface $request_policy,
     ResponsePolicyInterface $response_policy,
-    LanguageDetectionService $languageDetection,
-    NotFoundDetectionService $notFoundDetection,
+    CacheIdStrategyInterface $cacheIdStrategy,
+    Known404RepositoryInterface $known404,
   ) {
     parent::__construct($http_kernel, $cache, $request_policy, $response_policy);
-    $this->languageDetection = $languageDetection;
-    $this->notFoundDetection = $notFoundDetection;
+    $this->cacheIdStrategy = $cacheIdStrategy;
+    $this->known404 = $known404;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function handle(Request $request, $type = self::MAIN_REQUEST, $catch = TRUE): Response {
+    if ($type === static::MAIN_REQUEST) {
+      unset($this->cid);
+      $this->cacheIdRequestFormat = NULL;
+    }
+
+    return parent::handle($request, $type, $catch);
   }
 
   /**
    * {@inheritdoc}
    */
   protected function getCacheId(Request $request) {
-    if ($this->cidComputed) {
-      return $this->cid;
+    if (!isset($this->cid)) {
+      $this->cacheIdRequestFormat = $request->getRequestFormat(NULL);
+      $this->cid = $this->cacheIdStrategy->getCacheId($request, $this->cacheIdRequestFormat);
     }
 
-    $path = $request->getPathInfo();
-    $languagePrefix = $this->languageDetection->getLanguagePrefixFromPath($path);
-
-    if ($this->notFoundDetection->isPath404($path)) {
-      $cid_parts = [
-        $request->getSchemeAndHttpHost(),
-        '404',
-        $languagePrefix,
-      ];
-    }
-    else {
-      $cid_parts = [
-        $request->getSchemeAndHttpHost() . $path,
-        $request->getRequestFormat(NULL),
-        $languagePrefix,
-      ];
-    }
-
-    $this->cid = implode(':', array_filter($cid_parts, fn($part) => $part !== NULL && $part !== ''));
-    $this->cidComputed = TRUE;
     return $this->cid;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function set(Request $request, Response $response, $expire, array $tags) {
+    // Delegate the shared-404 storage decision to the strategy.
+    if ($this->cacheIdStrategy->shouldUseShared404Storage($request, $response)) {
+      $this->known404->markMissing($request, $this->cacheIdRequestFormat, $expire);
+      $this->cache->set(
+        $this->cacheIdStrategy->buildShared404CacheId($request, $this->cacheIdRequestFormat),
+        $response,
+        $expire,
+        Cache::mergeTags($tags, ['4xx-response', 'routes'])
+      );
+      return;
+    }
+
+    if (!$response->isClientError()) {
+      $this->known404->clear($request, $this->cacheIdRequestFormat);
+    }
+
+    if (isset($this->cid) && $this->cacheIdStrategy->isShared404CacheId($request, $this->cacheIdRequestFormat, $this->cid)) {
+      $this->cid = $this->cacheIdStrategy->buildCoreCacheId($request, $this->cacheIdRequestFormat);
+    }
+
+    parent::set($request, $response, $expire, $tags);
   }
 
 }

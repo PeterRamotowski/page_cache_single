@@ -2,113 +2,107 @@
 
 namespace Drupal\page_cache_single\Service;
 
+use Drupal\page_cache_single\Contract\LanguageDetectionInterface;
+use Drupal\page_cache_single\Contract\NotFoundDetectionInterface;
+use Drupal\page_cache_single\Contract\PathValidationInterface;
+use Drupal\page_cache_single\Contract\StaticAssetDetectorInterface;
+use Psr\Log\LoggerInterface;
+
 /**
  * Service for detecting 404 (Not Found) paths.
  */
-class NotFoundDetectionService {
-
-  /**
-   * Static file extensions that should never be treated as 404.
-   *
-   * @var array
-   */
-  protected static array $staticFileExtensions = [
-    'css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico',
-    'woff', 'woff2', 'ttf', 'eot', 'otf',
-    'pdf', 'zip', 'gz', 'tar', 'rar',
-    'mp3', 'mp4', 'webm', 'ogg', 'wav',
-    'xml', 'json', 'txt', 'map',
-  ];
+class NotFoundDetectionService implements NotFoundDetectionInterface {
 
   /**
    * The language detection service.
    *
-   * @var \Drupal\page_cache_single\Service\LanguageDetectionService
+   * @var \Drupal\page_cache_single\Contract\LanguageDetectionInterface
    */
-  protected LanguageDetectionService $languageDetection;
+  protected LanguageDetectionInterface $languageDetection;
 
   /**
    * The path validation service.
    *
-   * @var \Drupal\page_cache_single\Service\PathValidationService
+   * @var \Drupal\page_cache_single\Contract\PathValidationInterface
    */
-  protected PathValidationService $pathValidation;
+  protected PathValidationInterface $pathValidation;
+
+  /**
+   * The static asset detector.
+   *
+   * @var \Drupal\page_cache_single\Contract\StaticAssetDetectorInterface
+   */
+  protected StaticAssetDetectorInterface $staticAssetDetector;
+
+  /**
+   * The logger channel.
+   *
+   * @var \Psr\Log\LoggerInterface
+   */
+  protected LoggerInterface $logger;
 
   /**
    * Constructs a NotFoundDetectionService.
    *
-   * @param \Drupal\page_cache_single\Service\LanguageDetectionService $languageDetection
+   * @param \Drupal\page_cache_single\Contract\LanguageDetectionInterface $languageDetection
    *   The language detection service.
-   * @param \Drupal\page_cache_single\Service\PathValidationService $pathValidation
+   * @param \Drupal\page_cache_single\Contract\PathValidationInterface $pathValidation
    *   The path validation service.
+   * @param \Drupal\page_cache_single\Contract\StaticAssetDetectorInterface $staticAssetDetector
+   *   The static asset detector.
+   * @param \Psr\Log\LoggerInterface $logger
+   *   The logger channel.
    */
   public function __construct(
-    LanguageDetectionService $languageDetection,
-    PathValidationService $pathValidation,
+    LanguageDetectionInterface $languageDetection,
+    PathValidationInterface $pathValidation,
+    StaticAssetDetectorInterface $staticAssetDetector,
+    LoggerInterface $logger,
   ) {
     $this->languageDetection = $languageDetection;
     $this->pathValidation = $pathValidation;
+    $this->staticAssetDetector = $staticAssetDetector;
+    $this->logger = $logger;
   }
 
   /**
-   * Determines if the given path corresponds to a 404 page.
-   *
-   * @param string $path
-   *   The path to check.
-   *
-   * @return bool
-   *   TRUE if the path is a 404, FALSE otherwise.
+   * {@inheritdoc}
    */
   public function isPath404(string $path): bool {
-    if ($path === '/') {
-      return FALSE;
-    }
-
-    if ($this->isStaticFilePath($path)) {
-      return FALSE;
-    }
-
-    $languagePrefix = $this->languageDetection->getLanguagePrefixFromPath($path);
-    $normalizedPath = $this->languageDetection->normalizePathByRemovingPrefix($path, $languagePrefix);
-
-    if ($normalizedPath === '/') {
-      return FALSE;
-    }
-
-    if ($this->pathValidation->isValidRoute($normalizedPath)) {
-      return FALSE;
-    }
-
-    if ($this->pathValidation->isValidPathAlias($normalizedPath)) {
-      return FALSE;
-    }
-
-    return TRUE;
-  }
-
-  /**
-   * Checks if the path is for a static file (CSS, JS, images, etc.).
-   *
-   * @param string $path
-   *   The path to check.
-   *
-   * @return bool
-   *   TRUE if the path is for a static file, FALSE otherwise.
-   */
-  protected function isStaticFilePath(string $path): bool {
-    $staticDirs = ['/sites/', '/core/assets/', '/themes/', '/modules/'];
-    foreach ($staticDirs as $dir) {
-      if (str_contains($path, $dir)) {
-        return TRUE;
+    try {
+      if ($path === '/') {
+        return FALSE;
       }
-    }
 
-    $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-    if ($extension !== '' && in_array($extension, self::$staticFileExtensions, TRUE)) {
+      if ($this->staticAssetDetector->isStaticAsset($path)) {
+        return FALSE;
+      }
+
+      $languagePrefix = $this->languageDetection->getLanguagePrefixFromPath($path);
+      $langcode = $this->languageDetection->getLanguageCodeFromPath($path);
+      $normalizedPath = $this->languageDetection->normalizePathByRemovingPrefix($path, $languagePrefix);
+
+      if ($normalizedPath === '/') {
+        return FALSE;
+      }
+
+      if ($this->pathValidation->isValidRoute($normalizedPath)) {
+        return FALSE;
+      }
+
+      if ($this->pathValidation->isValidPathAlias($normalizedPath, $langcode)) {
+        return FALSE;
+      }
+
       return TRUE;
     }
-
-    return FALSE;
+    catch (\Throwable $e) {
+      $this->logger->warning('404 detection disabled for @path: @message', [
+        '@path' => $path,
+        '@message' => $e->getMessage(),
+      ]);
+      return FALSE;
+    }
   }
 
 }
