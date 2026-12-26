@@ -2,9 +2,12 @@ page_cache_single.settings:
   type: config_object
   label: 'Page Cache Single settings'
   mapping:
+    share_404:
+      type: boolean
+      label: 'Share identical 404 responses'
     collapse_query_strings:
       type: boolean
-      label: 'Ignore query strings globally'
+      label: 'Group query strings on selected paths'
     path_list_mode:
       type: string
       label: 'Path list mode'

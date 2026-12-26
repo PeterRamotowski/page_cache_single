@@ -31,6 +31,7 @@ services:
       - '@page_cache_single.language_detection'
       - '@page_cache_single.known_404'
       - '@page_cache_single.query_string_policy'
+      - '@config.factory'
 
   page_cache_single.static_asset_detector:
     class: Drupal\page_cache_single\Service\StaticAssetDetector

@@ -1,6 +1,6 @@
 page_cache_single.settings:
   title: 'Page Cache Single'
-  description: 'Configure query-string collapsing for the anonymous page cache.'
+  description: 'Configure 404 sharing and query-string grouping for the anonymous page cache.'
   route_name: page_cache_single.settings
   parent: system.admin_config_development
   weight: 10

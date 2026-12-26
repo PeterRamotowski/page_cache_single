@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Cache\Cache;
+
 /**
  * Adds query-string, path-list, and query-parameter settings.
  */
@@ -28,4 +30,24 @@ function page_cache_single_update_8001(): void {
   }
 
   $config->save();
+}
+
+/**
+ * Keeps shared error pages enabled and pauses broad query policies.
+ */
+function page_cache_single_update_11001(): string {
+  $config = \Drupal::configFactory()->getEditable('page_cache_single.settings');
+  if ($config->get('share_404') === NULL) {
+    $config->set('share_404', TRUE);
+  }
+  if ($config->get('path_list_mode') !== 'whitelist') {
+    $config->set('collapse_query_strings', FALSE);
+    if (!$config->get('path_list')) {
+      $config->set('path_list_mode', 'whitelist');
+    }
+  }
+  $config->save();
+  \Drupal::cache('page')->deleteAll();
+  Cache::invalidateTags(['4xx-response']);
+  return (string) t('Review path and parameter lists before enabling grouping. Disable shared 404s if error responses vary by path.');
 }

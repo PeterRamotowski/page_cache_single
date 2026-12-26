@@ -5,21 +5,14 @@ declare(strict_types=1);
 namespace Drupal\page_cache_single\Service;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Config\ImmutableConfig;
 use Drupal\page_cache_single\Contract\QueryStringPolicyInterface;
+use Drupal\page_cache_single\Form\SettingsParser;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Encapsulates query-string cache key policy.
  */
 class QueryStringPolicyService implements QueryStringPolicyInterface {
-
-  /**
-   * Lazily cached settings config object.
-   *
-   * @var \Drupal\Core\Config\ImmutableConfig|null
-   */
-  private ?ImmutableConfig $settings = NULL;
 
   /**
    * Constructs a QueryStringPolicyService object.
@@ -32,63 +25,41 @@ class QueryStringPolicyService implements QueryStringPolicyInterface {
   ) {}
 
   /**
-   * Returns the lazily-loaded settings config object.
-   *
-   * @return \Drupal\Core\Config\ImmutableConfig
-   *   The settings config object.
+   * Checks the path before either kind of grouping.
    */
-  private function getSettings(): ImmutableConfig {
-    return $this->settings ??= $this->configFactory->get('page_cache_single.settings');
+  public function applies(Request $request): bool {
+    $config = $this->configFactory->get('page_cache_single.settings');
+    $names = $config->get('query_param_list') ?? [];
+    $paths = $config->get('path_list') ?? [];
+    if (!$config->get('collapse_query_strings')
+      || !is_array($paths) || !is_array($names) || array_filter($names, SettingsParser::isParameterName(...)) !== $names
+      || !in_array($config->get('query_param_list_mode') ?? 'blacklist', ['blacklist', 'whitelist'], TRUE)) {
+      return FALSE;
+    }
+    $listed = in_array($request->getPathInfo(), $paths, TRUE);
+    return match ($config->get('path_list_mode')) {
+      'whitelist' => $listed,
+      'blacklist' => !$listed,
+      default => FALSE,
+    };
   }
 
   /**
    * {@inheritdoc}
    */
   public function canCollapseQueryString(Request $request): bool {
-    if (!$request->query->all()) {
-      return FALSE;
-    }
-
-    $config = $this->getSettings();
-
-    if (!$config->get('collapse_query_strings')) {
-      return FALSE;
-    }
-
-    $pathList = $config->get('path_list') ?? [];
-    $pathListMode = $config->get('path_list_mode') ?? 'blacklist';
-    $currentPath = $request->getPathInfo();
-
-    if ($pathListMode === 'whitelist') {
-      return in_array($currentPath, $pathList, TRUE);
-    }
-
-    // Blacklist mode: collapse query strings for all paths except those listed.
-    return !in_array($currentPath, $pathList, TRUE);
+    return $request->query->count() > 0 && $this->applies($request) && !$this->getEffectiveQueryParams($request);
   }
 
   /**
    * {@inheritdoc}
    */
   public function shouldStripQueryParams(Request $request): bool {
-    if (!$request->query->all()) {
+    if (!$this->applies($request)) {
       return FALSE;
     }
-
-    $config = $this->getSettings();
-
-    if (!$config->get('collapse_query_strings')) {
-      return FALSE;
-    }
-
-    if (empty($config->get('query_param_list'))) {
-      return FALSE;
-    }
-
-    $effectiveCount = count($this->getEffectiveQueryParams($request));
-    $totalCount = count($request->query->all());
-
-    return $effectiveCount > 0 && $effectiveCount < $totalCount;
+    $count = count($this->getEffectiveQueryParams($request));
+    return $count > 0 && $count < $request->query->count();
   }
 
   /**
@@ -96,11 +67,14 @@ class QueryStringPolicyService implements QueryStringPolicyInterface {
    */
   public function getEffectiveQueryParams(Request $request): array {
     $allParams = $request->query->all();
-    $config = $this->getSettings();
+    $config = $this->configFactory->get('page_cache_single.settings');
     $paramList = $config->get('query_param_list') ?? [];
 
-    if (empty($paramList)) {
+    if (!is_array($paramList) || array_filter($paramList, SettingsParser::isParameterName(...)) !== $paramList) {
       return $allParams;
+    }
+    if (empty($paramList)) {
+      return [];
     }
 
     $paramListMode = $config->get('query_param_list_mode') ?? 'blacklist';
@@ -110,7 +84,9 @@ class QueryStringPolicyService implements QueryStringPolicyInterface {
     }
 
     // Whitelist mode: only parameters in the list are significant.
-    return array_intersect_key($allParams, array_flip($paramList));
+    return $paramListMode === 'whitelist'
+      ? array_intersect_key($allParams, array_flip($paramList))
+      : $allParams;
   }
 
 }

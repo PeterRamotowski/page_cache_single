@@ -12,6 +12,11 @@ use Symfony\Component\HttpFoundation\Request;
 interface QueryStringPolicyInterface {
 
   /**
+   * Checks whether the configured policy allows canonical keys here.
+   */
+  public function applies(Request $request): bool;
+
+  /**
    * Determines whether a path has explicitly query-insensitive output.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\page_cache_single\Service;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\page_cache_single\Contract\CacheIdStrategyInterface;
 use Drupal\page_cache_single\Contract\Known404RepositoryInterface;
 use Drupal\page_cache_single\Contract\LanguageDetectionInterface;
@@ -18,18 +19,12 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
 
   /**
    * Constructs a CacheIdStrategyService object.
-   *
-   * @param \Drupal\page_cache_single\Contract\LanguageDetectionInterface $languageDetection
-   *   The language detection service.
-   * @param \Drupal\page_cache_single\Contract\Known404RepositoryInterface $known404
-   *   The known 404 repository.
-   * @param \Drupal\page_cache_single\Contract\QueryStringPolicyInterface $queryStringPolicy
-   *   The query-string policy service.
    */
   public function __construct(
     protected LanguageDetectionInterface $languageDetection,
     protected Known404RepositoryInterface $known404,
     protected QueryStringPolicyInterface $queryStringPolicy,
+    private readonly ConfigFactoryInterface $configFactory,
   ) {}
 
   /**
@@ -48,11 +43,9 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
       return $this->buildShared404CacheId($request, $request_format);
     }
 
-    if ($this->queryStringPolicy->canCollapseQueryString($request)) {
-      return $this->buildPathCacheId($request, $request_format);
-    }
-
-    if ($this->queryStringPolicy->shouldStripQueryParams($request)) {
+    // Apply the same representation even if this particular request
+    // contains no campaign parameters.
+    if ($this->queryStringPolicy->applies($request)) {
       return $this->buildStrippedQueryCacheId($request, $request_format);
     }
 
@@ -92,7 +85,7 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
     return $this->buildFilteredCacheId([
       $request->getSchemeAndHttpHost(),
       '404',
-      $this->languageDetection->getLanguagePrefixFromPath($request->getPathInfo()),
+      $this->languageDetection->getLanguageCodeFromPath($request->getPathInfo()),
       $request_format,
     ]);
   }
@@ -118,7 +111,8 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
    * {@inheritdoc}
    */
   public function shouldUseShared404Storage(Request $request, Response $response): bool {
-    return !$request->query->all() && $response->getStatusCode() === 404;
+    return ($this->configFactory->get('page_cache_single.settings')->get('share_404') ?? TRUE)
+      && !$request->query->all() && $response->getStatusCode() === 404;
   }
 
   /**
@@ -133,26 +127,8 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
    *   TRUE if the request can use the shared known-404 CID.
    */
   protected function canUseShared404Cid(Request $request, ?string $request_format = NULL): bool {
-    return !$request->query->all() && $this->known404->isKnownMissing($request, $request_format);
-  }
-
-  /**
-   * Builds a cache ID for an explicitly query-insensitive path.
-   *
-   * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request.
-   * @param string|null $request_format
-   *   The request format captured before routing mutates the request.
-   *
-   * @return string
-   *   The path-only cache ID.
-   */
-  protected function buildPathCacheId(Request $request, ?string $request_format = NULL): string {
-    return $this->buildFilteredCacheId([
-      $request->getSchemeAndHttpHost() . $request->getPathInfo(),
-      $request_format,
-      $this->languageDetection->getLanguagePrefixFromPath($request->getPathInfo()),
-    ]);
+    return ($this->configFactory->get('page_cache_single.settings')->get('share_404') ?? TRUE)
+      && !$request->query->all() && $this->known404->isKnownMissing($request, $request_format);
   }
 
   /**
@@ -170,12 +146,17 @@ class CacheIdStrategyService implements CacheIdStrategyInterface {
     $effectiveParams = $this->queryStringPolicy->getEffectiveQueryParams($request);
     ksort($effectiveParams);
 
-    $uri = $request->getSchemeAndHttpHost() . $request->getPathInfo();
+    $uri = $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $request->getPathInfo();
     if (!empty($effectiveParams)) {
       $uri .= '?' . http_build_query($effectiveParams);
     }
 
-    return $this->buildFilteredCacheId([$uri, $request_format]);
+    return implode(':', [
+      'page_cache_single',
+      $uri,
+      $request_format,
+      $this->languageDetection->getLanguageCodeFromPath($request->getPathInfo()),
+    ]);
   }
 
   /**

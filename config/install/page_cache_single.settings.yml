@@ -1,5 +1,6 @@
-collapse_query_strings: true
-path_list_mode: blacklist
+share_404: true
+collapse_query_strings: false
+path_list_mode: whitelist
 path_list: []
 query_param_list_mode: blacklist
 query_param_list: []
