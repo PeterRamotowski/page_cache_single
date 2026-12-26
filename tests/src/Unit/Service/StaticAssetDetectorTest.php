@@ -1,16 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\Tests\page_cache_single\Unit\Service;
 
 use Drupal\page_cache_single\Service\StaticAssetDetector;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Unit tests for StaticAssetDetector.
- *
- * @group page_cache_single
- * @coversDefaultClass \Drupal\page_cache_single\Service\StaticAssetDetector
  */
+#[Group('page_cache_single')]
+#[CoversClass(StaticAssetDetector::class)]
 class StaticAssetDetectorTest extends UnitTestCase {
 
   /**
@@ -29,9 +33,9 @@ class StaticAssetDetectorTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isStaticAsset
-   * @dataProvider staticDirectoryProvider
+   * Tests static directories are detected.
    */
+  #[DataProvider('staticDirectoryProvider')]
   public function testStaticDirectoriesAreDetected(string $path): void {
     $this->assertTrue($this->detector->isStaticAsset($path));
   }
@@ -53,9 +57,9 @@ class StaticAssetDetectorTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isStaticAsset
-   * @dataProvider staticExtensionProvider
+   * Tests static extensions are detected.
    */
+  #[DataProvider('staticExtensionProvider')]
   public function testStaticExtensionsAreDetected(string $path): void {
     $this->assertTrue($this->detector->isStaticAsset($path));
   }
@@ -82,9 +86,9 @@ class StaticAssetDetectorTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isStaticAsset
-   * @dataProvider dynamicPathProvider
+   * Tests dynamic paths are not detected.
    */
+  #[DataProvider('dynamicPathProvider')]
   public function testDynamicPathsAreNotDetected(string $path): void {
     $this->assertFalse($this->detector->isStaticAsset($path));
   }
@@ -106,7 +110,7 @@ class StaticAssetDetectorTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isStaticAsset
+   * Tests custom directories are respected.
    */
   public function testCustomDirectoriesAreRespected(): void {
     // Only '/custom/' is a static directory; default directories are not used.
@@ -118,7 +122,7 @@ class StaticAssetDetectorTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isStaticAsset
+   * Tests custom extensions are respected.
    */
   public function testCustomExtensionsAreRespected(): void {
     // Only 'php' is a static extension; default extensions are not used.

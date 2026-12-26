@@ -1,20 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\Tests\page_cache_single\Unit\Service;
 
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\page_cache_single\Service\Known404CacheKeyBuilder;
 use Drupal\page_cache_single\Service\Known404Service;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Unit tests for Known404Service.
- *
- * @group page_cache_single
- * @coversDefaultClass \Drupal\page_cache_single\Service\Known404Service
  */
+#[Group('page_cache_single')]
+#[CoversClass(Known404Service::class)]
 class Known404ServiceTest extends UnitTestCase {
 
   /**
@@ -57,31 +60,33 @@ class Known404ServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::isKnownMissing
+   * Tests is known missing returns false when cache misses.
    */
   public function testIsKnownMissingReturnsFalseWhenCacheMisses(): void {
-    $this->cache->method('get')->willReturn(FALSE);
+    $this->logger->expects($this->never())->method('warning');
+    $this->cache->expects($this->once())->method('get')->willReturn(FALSE);
     $request = Request::create('https://example.com/missing');
 
     $this->assertFalse($this->service->isKnownMissing($request));
   }
 
   /**
-   * @covers ::isKnownMissing
+   * Tests is known missing returns true when cache hits.
    */
   public function testIsKnownMissingReturnsTrueWhenCacheHits(): void {
+    $this->logger->expects($this->never())->method('warning');
     $cacheObject = (object) ['data' => TRUE];
-    $this->cache->method('get')->willReturn($cacheObject);
+    $this->cache->expects($this->once())->method('get')->willReturn($cacheObject);
     $request = Request::create('https://example.com/missing');
 
     $this->assertTrue($this->service->isKnownMissing($request));
   }
 
   /**
-   * @covers ::isKnownMissing
+   * Tests is known missing returns false on exception.
    */
   public function testIsKnownMissingReturnsFalseOnException(): void {
-    $this->cache->method('get')->willThrowException(new \RuntimeException('DB error'));
+    $this->cache->expects($this->once())->method('get')->willThrowException(new \RuntimeException('DB error'));
     $this->logger->expects($this->once())->method('warning');
     $request = Request::create('https://example.com/missing');
 
@@ -89,9 +94,10 @@ class Known404ServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::markMissing
+   * Tests mark missing writes to cache.
    */
   public function testMarkMissingWritesToCache(): void {
+    $this->logger->expects($this->never())->method('warning');
     $request = Request::create('https://example.com/missing');
     $expectedKey = $this->keyBuilder->build($request);
     $expire = 123456789;
@@ -102,17 +108,22 @@ class Known404ServiceTest extends UnitTestCase {
         $expectedKey,
         TRUE,
         $expire,
-        $this->containsEqual('4xx-response')
+        $this->callback(static function (array $tags): bool {
+          return in_array('4xx-response', $tags, TRUE)
+            && in_array('routes', $tags, TRUE)
+            && in_array('config:page_cache_single.settings', $tags, TRUE)
+            && in_array('node:1', $tags, TRUE);
+        })
       );
 
-    $this->service->markMissing($request, NULL, $expire);
+    $this->service->markMissing($request, NULL, $expire, ['node:1']);
   }
 
   /**
-   * @covers ::markMissing
+   * Tests mark missing logs warning on exception.
    */
   public function testMarkMissingLogsWarningOnException(): void {
-    $this->cache->method('set')->willThrowException(new \RuntimeException('DB error'));
+    $this->cache->expects($this->once())->method('set')->willThrowException(new \RuntimeException('DB error'));
     $this->logger->expects($this->once())->method('warning');
     $request = Request::create('https://example.com/missing');
 
@@ -121,9 +132,10 @@ class Known404ServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::clear
+   * Tests clear deletes from cache.
    */
   public function testClearDeletesFromCache(): void {
+    $this->logger->expects($this->never())->method('warning');
     $request = Request::create('https://example.com/missing');
     $expectedKey = $this->keyBuilder->build($request);
 
@@ -133,10 +145,10 @@ class Known404ServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::clear
+   * Tests clear logs warning on exception.
    */
   public function testClearLogsWarningOnException(): void {
-    $this->cache->method('delete')->willThrowException(new \RuntimeException('DB error'));
+    $this->cache->expects($this->once())->method('delete')->willThrowException(new \RuntimeException('DB error'));
     $this->logger->expects($this->once())->method('warning');
     $request = Request::create('https://example.com/missing');
 

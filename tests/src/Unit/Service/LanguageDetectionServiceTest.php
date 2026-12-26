@@ -1,19 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\Tests\page_cache_single\Unit\Service;
 
 use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Language\LanguageDefault;
 use Drupal\page_cache_single\Service\LanguageDetectionService;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
 
 /**
  * Unit tests for LanguageDetectionService.
- *
- * @group page_cache_single
- * @coversDefaultClass \Drupal\page_cache_single\Service\LanguageDetectionService
  */
+#[Group('page_cache_single')]
+#[CoversClass(LanguageDetectionService::class)]
 class LanguageDetectionServiceTest extends UnitTestCase {
 
   /**
@@ -34,7 +37,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
     array $languageNegotiation = [],
     ?LanguageDefault $languageDefault = NULL,
   ): LanguageDetectionService {
-    $storage = $this->createMock(StorageInterface::class);
+    $storage = $this->createStub(StorageInterface::class);
     $storage->method('read')->willReturnMap([
       ['system.site', $systemSite],
       ['language.negotiation', $languageNegotiation],
@@ -44,7 +47,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getDefaultLanguageCode
+   * Tests get default language code from language default.
    */
   public function testGetDefaultLanguageCodeFromLanguageDefault(): void {
     $languageDefault = new LanguageDefault(['id' => 'pl']);
@@ -54,7 +57,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getDefaultLanguageCode
+   * Tests get default language code falls back to config storage.
    */
   public function testGetDefaultLanguageCodeFallsBackToConfigStorage(): void {
     $service = $this->buildService(['langcode' => 'de'], []);
@@ -63,7 +66,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getDefaultLanguageCode
+   * Tests get default language code falls back to english.
    */
   public function testGetDefaultLanguageCodeFallsBackToEnglish(): void {
     $service = $this->buildService([], []);
@@ -72,7 +75,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getDefaultLanguageCode
+   * Tests get default language code is cached.
    */
   public function testGetDefaultLanguageCodeIsCached(): void {
     $storage = $this->createMock(StorageInterface::class);
@@ -86,7 +89,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getLanguagePrefixFromPath
+   * Tests get language prefix from path detects prefix.
    */
   public function testGetLanguagePrefixFromPathDetectsPrefix(): void {
     $service = $this->buildService(
@@ -98,7 +101,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::getLanguagePrefixFromPath
+   * Tests get language prefix from path returns default for root.
    */
   public function testGetLanguagePrefixFromPathReturnsDefaultForRoot(): void {
     $service = $this->buildService(['langcode' => 'en'], []);
@@ -107,7 +110,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::normalizePathByRemovingPrefix
+   * Tests normalize path removes prefix.
    */
   public function testNormalizePathRemovesPrefix(): void {
     $service = $this->buildService(['langcode' => 'en'], []);
@@ -116,7 +119,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::normalizePathByRemovingPrefix
+   * Tests normalize path returns prefix only as root.
    */
   public function testNormalizePathReturnsPrefixOnlyAsRoot(): void {
     $service = $this->buildService(['langcode' => 'en'], []);
@@ -125,7 +128,7 @@ class LanguageDetectionServiceTest extends UnitTestCase {
   }
 
   /**
-   * @covers ::normalizePathByRemovingPrefix
+   * Tests normalize path with default language is noop.
    */
   public function testNormalizePathWithDefaultLanguageIsNoop(): void {
     $service = $this->buildService(['langcode' => 'en'], []);
