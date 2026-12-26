@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\page_cache_single_test\Controller;
 
 use Drupal\Core\Cache\CacheableMetadata;

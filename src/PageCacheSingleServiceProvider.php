@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\page_cache_single;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;

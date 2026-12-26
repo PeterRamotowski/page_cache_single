@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\page_cache_single\Service;
 
 use Drupal\page_cache_single\Contract\CacheIdStrategyInterface;

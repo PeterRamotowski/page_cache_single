@@ -5,6 +5,8 @@
  * Install, update, and uninstall functions for Page Cache Single.
  */
 
+declare(strict_types=1);
+
 /**
  * Adds query-string, path-list, and query-parameter settings.
  */
