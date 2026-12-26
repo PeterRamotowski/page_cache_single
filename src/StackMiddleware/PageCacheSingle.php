@@ -11,7 +11,6 @@ use Drupal\Core\PageCache\RequestPolicyInterface;
 use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * Extends the PageCache middleware to handle known 404 pages differently.
@@ -47,7 +46,7 @@ class PageCacheSingle extends PageCache {
    * {@inheritdoc}
    */
   public function __construct(
-    HttpKernelInterface $http_kernel,
+    \Closure $http_kernel,
     CacheBackendInterface $cache,
     RequestPolicyInterface $request_policy,
     ResponsePolicyInterface $response_policy,
@@ -64,7 +63,10 @@ class PageCacheSingle extends PageCache {
    */
   public function handle(Request $request, $type = self::MAIN_REQUEST, $catch = TRUE): Response {
     if ($type === static::MAIN_REQUEST) {
-      unset($this->cid);
+      // The parent property is untyped and checked with isset(), so NULL
+      // resets the cache ID between main requests.
+      // @phpstan-ignore assign.propertyType
+      $this->cid = NULL;
       $this->cacheIdRequestFormat = NULL;
     }
 
@@ -74,7 +76,7 @@ class PageCacheSingle extends PageCache {
   /**
    * {@inheritdoc}
    */
-  protected function getCacheId(Request $request) {
+  protected function getCacheId(Request $request): string {
     if (!isset($this->cid)) {
       $this->cacheIdRequestFormat = $request->getRequestFormat(NULL);
       $this->cid = $this->cacheIdStrategy->getCacheId($request, $this->cacheIdRequestFormat);
