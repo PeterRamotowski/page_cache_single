@@ -80,5 +80,3 @@ Drupal core still decides whether a request and response are cacheable. With
 the `data` cache bin with the original response's cache tags, and subsequent
 requests for known missing paths reuse a single `page` cache entry keyed by
 origin, language, and request format.
-
-Maintained by [Piotr Ramotowski](https://www.drupal.org/u/ramotowski).
