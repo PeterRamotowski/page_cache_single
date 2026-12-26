@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\page_cache_single\Service;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\page_cache_single\Contract\Known404RepositoryInterface;
 use Psr\Log\LoggerInterface;
@@ -60,22 +61,15 @@ class Known404Service implements Known404RepositoryInterface {
 
   /**
    * Marks the request path as known missing.
-   *
-   * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request.
-   * @param string|null $request_format
-   *   The request format captured during page-cache lookup.
-   * @param int $expire
-   *   The Unix timestamp when the corresponding shared 404 response expires.
    */
-  public function markMissing(Request $request, ?string $request_format, int $expire): void {
+  public function markMissing(Request $request, ?string $request_format, int $expire, array $tags = []): void {
     try {
       $this->cache->set(
-            $this->keyBuilder->build($request, $request_format),
-            TRUE,
-            $expire,
-            ['4xx-response', 'routes']
-        );
+        $this->keyBuilder->build($request, $request_format),
+        TRUE,
+        $expire,
+        Cache::mergeTags($tags, ['4xx-response', 'routes', 'config:page_cache_single.settings'])
+      );
     }
     catch (\Throwable $e) {
       $this->logger->warning(

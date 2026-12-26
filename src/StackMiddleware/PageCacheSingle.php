@@ -92,8 +92,9 @@ class PageCacheSingle extends PageCache {
    */
   protected function set(Request $request, Response $response, $expire, array $tags) {
     // Delegate the shared-404 storage decision to the strategy.
+    $tags = Cache::mergeTags($tags, ['config:page_cache_single.settings']);
     if ($this->cacheIdStrategy->shouldUseShared404Storage($request, $response)) {
-      $this->known404->markMissing($request, $this->cacheIdRequestFormat, $expire);
+      $this->known404->markMissing($request, $this->cacheIdRequestFormat, $expire, $tags);
       $this->cache->set(
         $this->cacheIdStrategy->buildShared404CacheId($request, $this->cacheIdRequestFormat),
         $response,

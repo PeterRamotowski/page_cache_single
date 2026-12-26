@@ -26,15 +26,8 @@ interface Known404RepositoryInterface {
 
   /**
    * Marks the request path as known missing.
-   *
-   * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request.
-   * @param string|null $request_format
-   *   The request format captured during page-cache lookup.
-   * @param int $expire
-   *   The Unix timestamp when the corresponding shared 404 response expires.
    */
-  public function markMissing(Request $request, ?string $request_format, int $expire): void;
+  public function markMissing(Request $request, ?string $request_format, int $expire, array $tags = []): void;
 
   /**
    * Clears the known-missing marker for a request path.
